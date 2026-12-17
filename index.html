@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Validador de correos · Fontana</title>
+<style>
+  /* Paleta Fontana (la misma de RRHH Fontana) */
+  :root{
+    --azul:#233240; --azul-oscuro:#18232D; --dorado:#C59A3F; --vino:#7A1521; --gris:#95A5A6; --claro:#FDFDFD;
+    --fondo:#121B24; --panel:#18232D; --campo:#16212B; --borde:#33475A;
+    --texto:#FDFDFD; --suave:#95A5A6; --error:#E07A85; --ok:#7FD1A0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:var(--fondo);color:var(--texto);color-scheme:dark;padding:28px 32px 40px}
+  .hidden{display:none!important}
+  :focus-visible{outline:2px solid var(--dorado);outline-offset:3px}
+  main{max-width:1100px;margin:0 auto}
+
+  /* Cabecera centrada */
+  header{text-align:center;margin-bottom:26px}
+  header svg{width:78px;height:78px;background:var(--claro);border-radius:50%;padding:5px;border:3px solid var(--azul)}
+  header h1{margin:12px 0 4px;font-size:26px;font-weight:600}
+  header p{margin:0;font-size:13px;color:#8FA3C4}
+
+  /* Tarjeta de trabajo */
+  .card{background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(145deg,var(--dorado),var(--borde) 45%,var(--vino)) border-box;border:2px solid transparent;border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:20px}
+
+  /* Opciones */
+  .opciones{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .op{display:flex;align-items:center;gap:14px;text-align:left;font:inherit;color:var(--texto);padding:18px 20px;border:1px solid var(--borde);border-radius:12px;background:var(--campo);cursor:pointer;transition:border-color .15s,background .15s}
+  .op:hover{border-color:var(--gris)}
+  .op .radio{flex:none;width:20px;height:20px;border:2px solid var(--gris);border-radius:50%;position:relative}
+  .op b{display:block;font-size:20px;font-weight:600}
+  .op small{display:block;margin-top:2px;font-size:12.5px;color:var(--suave)}
+  .op.sel{border-color:var(--dorado);background:rgba(197,154,63,.08)}
+  .op.sel .radio{border-color:var(--dorado)}
+  .op.sel .radio::after{content:'';position:absolute;inset:3px;background:var(--dorado);border-radius:50%}
+
+  /* Zona del archivo (equivale al cuadro de texto de la pantalla anterior) */
+  .zona{min-height:170px;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;border:1px solid var(--borde);border-radius:12px;background:var(--campo);color:var(--suave);cursor:pointer;transition:border-color .15s}
+  .zona.activa:hover,.zona.arrastra{border-color:var(--dorado)}
+  .zona.lleno{color:var(--texto);font-weight:600;font-size:17px}
+  .zona.off{cursor:default}
+  #fname{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* Formato esperado y plantilla, junto al área del archivo */
+  .ayuda{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:13.5px;color:var(--suave);margin-bottom:-8px}
+  .ayuda b{color:var(--texto);font-weight:600}
+  .enlace{font:inherit;font-size:13.5px;font-weight:600;color:var(--dorado);background:none;border:none;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .enlace:hover{color:#D9B05A}
+
+  /* Cruce de Masivos */
+  .cruce{display:flex;flex-direction:column;gap:14px;padding-top:20px;border-top:1px solid var(--borde)}
+  .cruce-cab{display:flex;flex-direction:column;gap:2px;text-align:center}
+  .cruce-cab b{font-size:17px;font-weight:600}
+  .cruce-cab span,.nota{font-size:13px;color:var(--suave);text-align:center;margin:0}
+  #msgCruce{margin:0;text-align:center;color:var(--error);font-weight:600}
+  #cNotas{white-space:pre-line;line-height:1.6;max-width:100%;overflow-wrap:anywhere}
+  .cifras{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;width:100%}
+  .cifras div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border:1px solid var(--borde);border-radius:10px;background:var(--campo)}
+  .cifras b{font-size:24px;font-weight:600}
+  .cifras span{font-size:12.5px;color:var(--suave)}
+  .cifras div:nth-child(4) b{color:var(--dorado)}
+
+  /* Barra informativa al montar el archivo */
+  .info{display:flex;align-items:baseline;gap:12px;padding:12px 18px;border:1px solid var(--borde);border-left:4px solid var(--dorado);border-radius:10px;background:rgba(197,154,63,.07);animation:abre .25s ease-out}
+  .info b{font-size:22px;font-weight:600;color:var(--dorado)}
+  .info span{color:var(--texto)}
+  @keyframes abre{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.info{animation:none}}
+
+  /* Botones en píldora, como en la pantalla anterior */
+  .acciones{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+  .btn{font:inherit;font-weight:600;padding:12px 28px;border-radius:100px;border:2px solid #6E7F90;background:transparent;color:var(--texto);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+  .btn:hover:not(:disabled){border-color:var(--claro)}
+  .btn.primario{border-color:#7C6330;color:var(--dorado)}
+  .btn.primario:hover:not(:disabled){border-color:var(--dorado);background:rgba(197,154,63,.1)}
+  .btn.ok{border-color:#3E7457;color:var(--ok)}
+  .btn.ok:hover:not(:disabled){border-color:var(--ok)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+
+  .resultado{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;margin:0}
+  #resumen{margin:0;font-weight:600}
+  #msg{margin:0;text-align:center;color:var(--error);font-weight:600}
+  .pie{text-align:center;margin:16px 0 0;font-size:12px;color:#6F8294}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 900 900" role="img" aria-label="Fontana" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 112 400 A 340 340 0 0 1 788 400" fill="none" stroke="#C59A3F" stroke-width="24" stroke-linecap="round"/>
+      <rect x="22" y="350" width="104" height="232" rx="48" fill="#C59A3F"/>
+      <rect x="104" y="352" width="46" height="228" rx="23" fill="#233240"/>
+      <rect x="774" y="350" width="104" height="232" rx="48" fill="#C59A3F"/>
+      <rect x="750" y="352" width="46" height="228" rx="23" fill="#233240"/>
+      <path d="M 800 560 Q 780 740 600 786" fill="none" stroke="#C59A3F" stroke-width="20" stroke-linecap="round"/>
+      <rect x="496" y="760" width="104" height="58" rx="29" fill="#233240" transform="rotate(-14 548 789)"/>
+      <polygon points="238,455 345,382 345,687 238,760" fill="#7A1521"/>
+      <polygon points="370,300 530,191 530,711 370,820" fill="#C59A3F"/>
+      <polygon points="555,370 658,300 658,625 555,695" fill="#233240"/>
+    </svg>
+    <h1>Validador de correos</h1>
+    <p>Depuración de bases de datos · Todo se procesa en este equipo</p>
+  </header>
+
+  <section class="card">
+    <div class="opciones" role="radiogroup" aria-label="¿Cómo vamos a trabajar?">
+      <button type="button" class="op" role="radio" aria-checked="false" data-g="Masivos">
+        <span class="radio"></span>
+        <span><b>Masivos</b><small>hotmail, gmail, outlook, live, yahoo e icloud</small></span>
+      </button>
+      <button type="button" class="op" role="radio" aria-checked="false" data-g="Estrategia">
+        <span class="radio"></span>
+        <span><b>Estrategia</b><small>Los de Masivos más dominios corporativos y de otros proveedores</small></span>
+      </button>
+    </div>
+
+    <div class="ayuda">
+      <span>Columnas requeridas: <b>TitularID</b> y <b>Correo</b></span>
+      <button id="plantilla" type="button" class="enlace">Descargar plantilla (.csv)</button>
+    </div>
+    <div id="zona" class="zona off"><span id="fname">Elige una opción y adjunta el archivo</span></div>
+    <input id="file" type="file" accept=".csv,.txt,.tsv,.xlsx,.xls" class="hidden">
+
+    <div id="info" class="info hidden" role="status"><b id="infoN"></b><span id="infoTxt"></span></div>
+
+    <div class="acciones">
+      <button id="cargar" type="button" class="btn" disabled>Cargar archivo</button>
+      <button id="start" type="button" class="btn primario" disabled>Ejecutar limpieza</button>
+    </div>
+
+    <p id="msg" class="hidden"></p>
+    <div id="out" class="resultado hidden">
+      <p id="resumen"></p>
+      <button id="dl" type="button" class="btn ok">Descargar archivo limpio</button>
+    </div>
+
+    <div id="cruce" class="cruce hidden">
+      <div class="cruce-cab">
+        <b>Cruce de Masivos</b>
+        <span>Se compara únicamente la columna Correo del archivo de cruce; TitularID no se usa.</span>
+      </div>
+      <div class="acciones">
+        <button id="cargarCruce" type="button" class="btn">Cargar archivo de cruce</button>
+        <button id="startCruce" type="button" class="btn primario" disabled>Ejecutar cruce</button>
+      </div>
+      <div class="ayuda"><span>Columna requerida: <b>Correo</b> (agrega los correos debajo del encabezado)</span><button id="plantillaCruce" type="button" class="enlace">Descargar plantilla (.csv)</button></div>
+      <p id="cruceFile" class="nota"></p>
+      <p id="msgCruce" class="hidden"></p>
+      <div id="outCruce" class="resultado hidden">
+        <div class="cifras">
+          <div><b id="cAntes"></b><span>Antes del cruce</span></div>
+          <div><b id="cRec"></b><span>Correos recibidos</span></div>
+          <div><b id="cCoinc"></b><span>Con coincidencia</span></div>
+          <div><b id="cElim"></b><span>Registros eliminados</span></div>
+          <div><b id="cQuedan"></b><span>Quedaron</span></div>
+        </div>
+        <p id="cNotas" class="nota"></p>
+        <button id="dlCruce" type="button" class="btn ok">Descargar resultado final</button>
+      </div>
+      <input id="fileCruce" type="file" accept=".csv,.txt,.tsv,.xlsx,.xls" class="hidden">
+    </div>
+  </section>
+  <p class="pie">El archivo original no se modifica. Se genera un archivo nuevo.</p>
+</main>
+
+<script src="xlsx.mini.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+/* ===================== Dominios ===================== */
+const MASIVOS = new Set(['hotmail.com','gmail.com','hotmail.es','gmail.es','outlook.com','outlook.es','live.com','live.es','yahoo.com','yahoo.es','icloud.com']);
+const COMMON = ['gmail.com','hotmail.com','outlook.com','yahoo.com','yahoo.es','icloud.com','live.com','msn.com','hotmail.es','outlook.es','protonmail.com'];
+const COM_TYPOS = new Set(['con','cim','cmo','ocm','vom','xom','cpm','comn','colm','clm','cok']);
+const TLD_FIX = Object.assign(Object.create(null),{nte:'net',ent:'net',ogr:'org'});
+const LOCAL_RE = /^[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+)*$/;
+const LABEL_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/* ===================== Configuración de cada opción =====================
+   Cada opción usa SOLO su propia lista de reglas (no se comparten ni se mezclan).
+   Siempre: recortar espacios y pasar a minúsculas. Reglas disponibles: tld_com, tld_net_org, dom_typo. */
+const CONFIG = {
+  Masivos:    { reglas:['tld_com','tld_net_org'] },
+  Estrategia: { reglas:['tld_com','tld_net_org'] }
+};
+
+/* ===================== Validación y reglas ===================== */
+function splitE(e){ const i=e.lastIndexOf('@'); return [e.slice(0,i),e.slice(i+1)]; }
+function lev(a,b){
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ let c=[i];
+    for(let j=1;j<=n;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+    p=c; }
+  return p[n];
+}
+function checkSyntax(e){
+  if(/\s/.test(e)) return 'espacios';
+  if((e.match(/@/g)||[]).length!==1) return 'arrobas';
+  const [local,domain]=e.split('@');
+  if(!local||!domain) return 'vacío';
+  if(local.length>64||e.length>254) return 'longitud';
+  if(local.startsWith('.')||local.endsWith('.')||local.includes('..')) return 'puntos';
+  if(!LOCAL_RE.test(local)) return 'caracteres';
+  const labels=domain.split('.');
+  if(labels.length<2||!labels.every(l=>LABEL_RE.test(l))) return 'dominio';
+  if(!/^[a-z]{2,24}$/.test(labels[labels.length-1])) return 'extensión';
+  return null;
+}
+function rTldCom(e){
+  const [l,d]=splitE(e), lab=d.split('.'), tld=lab[lab.length-1];
+  if(tld!=='com'&&(/^c+o+m+$/.test(tld)||COM_TYPOS.has(tld))){ lab[lab.length-1]='com'; return l+'@'+lab.join('.'); }
+  return null;
+}
+function rTldNetOrg(e){
+  const [l,d]=splitE(e), lab=d.split('.'), tld=lab[lab.length-1];
+  const to=TLD_FIX[tld]||(tld!=='net'&&/^ne+t+$/.test(tld)?'net':(tld!=='org'&&/^or+g+$/.test(tld)?'org':null));
+  if(to){ lab[lab.length-1]=to; return l+'@'+lab.join('.'); }
+  return null;
+}
+function rTypo(e){
+  const [l,d]=splitE(e); if(COMMON.includes(d)||d.length<6) return null;
+  for(const c of COMMON){ if(Math.abs(c.length-d.length)<=2&&lev(d,c)<=2) return l+'@'+c; }
+  return null;
+}
+const REGLA_FN = {tld_com:rTldCom, tld_net_org:rTldNetOrg, dom_typo:rTypo};
+
+// Grupo del correo según su dominio exacto. Vacío o con formato incorrecto: sin grupo.
+function clasificar(raw){
+  const norm=String(raw??'').trim().toLowerCase();
+  if(!norm||checkSyntax(norm)) return {g:null,norm};
+  return {g:MASIVOS.has(norm.split('@')[1])?'Masivos':'Estrategia',norm};
+}
+
+/* ===================== Lectura de archivos ===================== */
+function parseCSV(text){
+  const first=text.split('\n')[0];
+  const delim=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':(text.includes('\t')&&!text.includes(',')?'\t':',');
+  const rows=[]; let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===delim){ row.push(cur);cur=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(cur);cur='';rows.push(row);row=[]; }
+    else cur+=c;
+  }
+  if(cur||row.length){ row.push(cur); rows.push(row); }
+  return {rows:rows.filter(r=>r.some(x=>String(x).trim())),delim};
+}
+function decodeText(buf){
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^﻿/,''); }
+  catch(e){ return new TextDecoder('windows-1252').decode(buf); }   // CSV guardado en ANSI desde Excel
+}
+
+let sel=null, parsed=null, outBlob=null, outName='';
+
+async function cargar(f){
+  const ext=(f.name.split('.').pop()||'').toLowerCase();
+  const buf=await f.arrayBuffer();
+  if(ext==='xlsx'||ext==='xls'){
+    if(typeof XLSX==='undefined') throw new Error('Excel no disponible');
+    const wb=XLSX.read(buf,{type:'array',cellDates:true,cellNF:true}), sheet=wb.SheetNames[0], ws=wb.Sheets[sheet];
+    if(!ws||!ws['!ref']) throw new Error('vacío');
+    const ref=XLSX.utils.decode_range(ws['!ref']);
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:true});
+    return {kind:'xlsx',name:f.name,rows,ws,ref,sheet};
+  }
+  const {rows,delim}=parseCSV(decodeText(buf));
+  return {kind:'csv',name:f.name,rows,delim};
+}
+
+/* ===================== Salida ===================== */
+const qcsv=(v,d)=>{ v=String(v??''); return (v.includes(d)||/["\n\r]/.test(v)||v!==v.trim())?'"'+v.replace(/"/g,'""')+'"':v; };
+
+/* La salida lleva solo dos columnas: TitularID (copiada tal cual del original) y Correo limpio */
+function xlsxSalida(p,keep,limpios,tcol){
+  const enc=XLSX.utils.encode_cell, o={}; let i=1;
+  const celda=a=>p.ws[enc({r:p.ref.s.r+a,c:p.ref.s.c+tcol})];
+  o[enc({r:0,c:0})]={t:'s',v:'TitularID'}; o[enc({r:0,c:1})]={t:'s',v:'Correo limpio'};
+  keep.forEach((a,k)=>{ const c=celda(a); if(c) o[enc({r:i,c:0})]=c; o[enc({r:i,c:1})]={t:'s',v:limpios[k]}; i++; });
+  o['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:i-1,c:1}});
+  o['!cols']=[{wch:18},{wch:34}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,o,p.sheet);
+  return new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array',cellDates:true})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+function msg(t){ $('msg').textContent=t||''; $('msg').classList.toggle('hidden',!t); }
+function limpiarSalida(){ outBlob=null; $('out').classList.add('hidden'); msg(''); resetCruce(); }
+
+/* Formato de entrada: únicamente las columnas TitularID y Correo (nombres exactos, en cualquier orden) */
+const FORMATO='El archivo debe tener únicamente dos columnas, con estos nombres exactos en la primera fila: TitularID y Correo.';
+function validarFormato(rows){
+  if(!rows.length) return 'El archivo está vacío. '+FORMATO;
+  const enc=rows[0].map(h=>String(h??'').trim());
+  const nombres=enc.filter(Boolean);
+  if(nombres.length!==2||!nombres.includes('TitularID')||!nombres.includes('Correo')){
+    const hay=nombres.length?' Encontré: '+nombres.join(', ')+'.':'';
+    return FORMATO+hay;
+  }
+  const validas=new Set([enc.indexOf('TitularID'),enc.indexOf('Correo')]);
+  for(const r of rows.slice(1)) for(let c=0;c<r.length;c++) if(!validas.has(c)&&String(r[c]??'').trim()) return FORMATO+' Hay datos en otras columnas. Si un titular tiene varios correos, deben ir en una sola celda, separados por coma (en un CSV, entre comillas).';
+  return null;
+}
+/* Separa los correos de una celda (comas, punto y coma o saltos de línea); una celda con texto siempre cuenta al menos uno */
+function dividir(celda){
+  const v=String(celda??'').trim(); if(!v) return [];
+  const p=v.split(/[,;\r\n]+/).map(s=>s.trim()).filter(Boolean);
+  return p.length?p:[v];
+}
+function detectar(rows){
+  const enc=rows[0].map(h=>String(h??'').trim());
+  return {width:enc.length,col:enc.indexOf('Correo'),tcol:enc.indexOf('TitularID'),hasHeader:true};
+}
+
+/* Plantilla de alineamiento: encabezados exactos y una fila de ejemplo fácil de borrar */
+function descargarPlantilla(){
+  const ej=['EJEMPLO - borrar esta fila','ejemplo@example.com'];
+  const blob=new Blob(['﻿TitularID;Correo\r\n'+ej.join(';')+'\r\n'],{type:'text/csv;charset=utf-8'}), nombre='plantilla_TitularID_Correo.csv';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=nombre;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+/* Barra informativa: cuántos correos trae el archivo y cuántos analizará la opción elegida */
+function actualizarInfo(){
+  const bar=$('info');
+  if(!parsed){ bar.classList.add('hidden'); return; }
+  const {col,hasHeader}=detectar(parsed.rows);
+  if(col<0){ bar.classList.add('hidden'); return; }
+  let total=0;
+  for(let a=hasHeader?1:0;a<parsed.rows.length;a++) total+=dividir(parsed.rows[a][col]).length;
+  $('infoN').textContent=total.toLocaleString('es');
+  $('infoTxt').textContent=total===1?'correo en el archivo':'correos en el archivo';
+  bar.classList.remove('hidden');
+}
+
+/* Ejecuta únicamente la limpieza de la opción elegida */
+function ejecutar(){
+  limpiarSalida();
+  if(!parsed||!sel) return;
+  const rows=parsed.rows;
+  if(!rows.length){ msg('El archivo está vacío.'); return; }
+  const fallo=validarFormato(rows); if(fallo){ msg(fallo); return; }
+  const {col,tcol,hasHeader}=detectar(rows);
+
+  const keep=[], limpios=[]; let omitidos=0;
+  for(let a=hasHeader?1:0;a<rows.length;a++){
+    // Una celda puede traer varios correos: cada uno se limpia por separado y sale en su propia fila con el mismo TitularID
+    for(const correo of dividir(rows[a][col])){
+      const {g,norm}=clasificar(correo);
+      // Masivos: solo los 11 dominios de la lista. Estrategia: esos mismos más cualquier otro dominio válido.
+      if(!(sel==='Estrategia'?g!==null:g==='Masivos')){ omitidos++; continue; }
+      let limpio=norm;
+      for(const id of CONFIG[sel].reglas){ const r=REGLA_FN[id](limpio); if(r) limpio=r; }
+      keep.push(a); limpios.push(limpio);
+    }
+  }
+  if(!keep.length){ msg('No hay correos de '+sel+' en este archivo.'); return; }
+
+  const base=parsed.name.replace(/\.[^.]+$/,'')+'_'+sel.toLowerCase()+'_limpio';
+  if(parsed.kind==='xlsx'){
+    outBlob=xlsxSalida(parsed,keep,limpios,tcol); outName=base+'.xlsx';
+  } else {
+    const d=parsed.delim, lines=[['TitularID','Correo limpio'].map(v=>qcsv(v,d)).join(d)];
+    keep.forEach((a,k)=>lines.push([rows[a][tcol]??'',limpios[k]].map(v=>qcsv(v,d)).join(d)));
+    outBlob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}); outName=base+'.csv';
+  }
+  $('resumen').textContent=sel+': '+keep.length.toLocaleString('es')+' correos limpios'+(omitidos?' · '+omitidos.toLocaleString('es')+' omitidos':'');
+  $('out').classList.remove('hidden');
+  $('dl').classList.toggle('hidden',sel==='Masivos');   // en Masivos el archivo que se descarga es el resultado final del cruce
+  if(sel==='Masivos'){ limpioM={keep,limpios,tcol,p:parsed,base:parsed.name.replace(/\.[^.]+$/,'')+'_masivos_cruce'}; $('cruce').classList.remove('hidden'); }
+}
+
+/* ===================== Cruce de Masivos ===================== */
+// Compara solo la columna Correo (recortada y en minúsculas) contra el resultado limpio de Masivos.
+// El archivo limpio de Masivos (outBlob) no se toca: el resultado del cruce es un archivo aparte.
+let limpioM=null, cruceParsed=null, cruceBlob=null, cruceName='';
+function msgCruce(t){ $('msgCruce').textContent=t||''; $('msgCruce').classList.toggle('hidden',!t); }
+function resetCruce(){
+  limpioM=null; cruceParsed=null; cruceBlob=null;
+  $('cruce').classList.add('hidden'); $('outCruce').classList.add('hidden');
+  $('cruceFile').textContent='Ningún archivo de cruce seleccionado'; $('startCruce').disabled=true; msgCruce('');
+}
+function armarSalida(p,keep,limpios,tcol,base){
+  if(p.kind==='xlsx') return {blob:xlsxSalida(p,keep,limpios,tcol),name:base+'.xlsx'};
+  const d=p.delim, lines=[['TitularID','Correo limpio'].map(v=>qcsv(v,d)).join(d)];
+  keep.forEach((a,k)=>lines.push([p.rows[a][tcol]??'',limpios[k]].map(v=>qcsv(v,d)).join(d)));
+  return {blob:new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),name:base+'.csv'};
+}
+const comparable=s=>{ const n=String(s??'').trim().toLowerCase(); return (!n||checkSyntax(n))?null:n; };
+
+function errorCruce(rows){
+  if(!rows.length) return 'El archivo de cruce está vacío. Debe tener una columna llamada Correo.';
+  const enc=rows[0].map(h=>String(h??'').trim());
+  if(!enc.includes('Correo')){ const hay=enc.filter(Boolean); return 'El archivo de cruce debe tener una columna llamada Correo.'+(hay.length?' Encontré: '+hay.join(', ')+'.':''); }
+  return null;
+}
+async function tomarCruce(f){
+  if(!f) return;
+  msgCruce(''); $('outCruce').classList.add('hidden'); cruceBlob=null; cruceParsed=null; $('startCruce').disabled=true;
+  $('cruceFile').textContent=f.name;
+  try{
+    const p=await cargar(f), e=errorCruce(p.rows);
+    if(e){ $('cruceFile').textContent='Ningún archivo de cruce seleccionado'; msgCruce(e); return; }
+    cruceParsed=p; $('startCruce').disabled=false;
+  }catch(err){ $('cruceFile').textContent='Ningún archivo de cruce seleccionado'; msgCruce('No pude leer el archivo de cruce. Puedes intentar de nuevo con otro archivo.'); }
+}
+function ejecutarCruce(){
+  msgCruce(''); $('outCruce').classList.add('hidden'); cruceBlob=null;
+  if(!limpioM||!cruceParsed) return;
+  try{
+    // Se lee cada columna cuyo encabezado sea "Correo" (puede haber más de una)
+    const rows=cruceParsed.rows, cols=[]; rows[0].forEach((h,i)=>{ if(String(h??'').trim()==='Correo') cols.push(i); });
+    // Se leen todas las filas desde la 2 hasta la última con datos; las filas vacías se ignoran
+    const cruce=new Set(), invalidos=[], duplicados=[]; let recibidos=0;
+    for(const r of rows.slice(1)){
+      for(const c of cols) for(const x of dividir(r[c])){
+        recibidos++;
+        const n=comparable(x);
+        if(!n){ invalidos.push(String(x).trim()); continue; }       // no bloquea a los demás
+        if(cruce.has(n)) duplicados.push(n); else cruce.add(n);
+      }
+    }
+    if(!cruce.size){ msgCruce('El archivo de cruce no tiene correos válidos para comparar'+(invalidos.length?' ('+invalidos.length.toLocaleString('es')+' inválidos)':'')+'. Puedes intentar de nuevo con otro archivo.'); return; }
+
+    const {keep,limpios,tcol,p,base}=limpioM, k2=[], l2=[], halladas=new Set(); let elim=0, excReg=0;
+    limpios.forEach((m,i)=>{
+      const n=comparable(m);
+      if(!n){ excReg++; k2.push(keep[i]); l2.push(m); return; }     // no comparable: se conserva
+      if(cruce.has(n)){ elim++; halladas.add(n); return; }
+      k2.push(keep[i]); l2.push(m);
+    });
+    const s=armarSalida(p,k2,l2,tcol,base); cruceBlob=s.blob; cruceName=s.name;
+    const f=n=>n.toLocaleString('es');
+    const muestra=a=>{ const u=[...new Set(a)]; return u.slice(0,5).join(', ')+(u.length>5?' …':''); };
+    $('cAntes').textContent=f(limpios.length); $('cRec').textContent=f(recibidos); $('cCoinc').textContent=f(halladas.size);
+    $('cElim').textContent=f(elim); $('cQuedan').textContent=f(k2.length);
+    const notas=[];
+    if(duplicados.length) notas.push('Duplicados en el archivo de cruce (se contaron una vez): '+f(duplicados.length)+' · '+muestra(duplicados));
+    if(excReg) notas.push('Registros de Masivos sin correo comparable (se conservaron): '+f(excReg));
+    $('cNotas').textContent=notas.join('\n'); $('cNotas').classList.toggle('hidden',!notas.length);
+    $('outCruce').classList.remove('hidden');
+  }catch(err){ cruceBlob=null; msgCruce('No pude completar el cruce. Puedes intentar de nuevo; el archivo limpio de Masivos sigue disponible.'); }
+}
+
+/* ===================== Interfaz ===================== */
+const VACIO='Elige una opción y adjunta el archivo';
+function refrescar(){
+  $('cargar').disabled=!sel;
+  $('cargar').textContent=parsed?'Cambiar archivo':'Cargar archivo';
+  $('start').disabled=!(sel&&parsed);
+  $('zona').classList.toggle('off',!sel);
+  $('zona').classList.toggle('activa',!!sel);
+  $('zona').classList.toggle('lleno',!!parsed);
+  actualizarInfo();
+  if(!parsed) $('fname').textContent=sel?'Arrastra aquí el archivo (CSV, TXT o Excel) o pulsa Cargar archivo':VACIO;
+}
+document.querySelectorAll('.op').forEach(b=>b.onclick=()=>{
+  sel=b.dataset.g;
+  document.querySelectorAll('.op').forEach(x=>{ const on=x===b; x.classList.toggle('sel',on); x.setAttribute('aria-checked',String(on)); });
+  limpiarSalida(); refrescar();     // al cambiar de opción hay que ejecutar de nuevo
+});
+
+async function tomar(f){
+  if(!f) return;
+  limpiarSalida(); $('fname').textContent=f.name;
+  try{
+    parsed=await cargar(f);
+    const fallo=validarFormato(parsed.rows);
+    if(fallo){ parsed=null; msg(fallo); }
+  }
+  catch(err){ parsed=null;
+    msg(err.message==='Excel no disponible'?'Este equipo no puede leer Excel. Guarda el archivo como CSV.':err.message==='vacío'?'El archivo está vacío. '+FORMATO:'No pude leer el archivo.'); }
+  refrescar();
+}
+$('plantilla').onclick=descargarPlantilla;
+$('plantillaCruce').onclick=()=>{
+  const blob=new Blob(['﻿Correo\r\n'],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='plantilla_cruce_Correo.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+$('cargarCruce').onclick=()=>$('fileCruce').click();
+$('fileCruce').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; tomarCruce(f); };
+$('startCruce').onclick=ejecutarCruce;
+$('dlCruce').onclick=()=>{
+  if(!cruceBlob) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(cruceBlob); a.download=cruceName;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+$('cargar').onclick=()=>$('file').click();
+$('zona').onclick=()=>{ if(sel) $('file').click(); };
+$('file').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; tomar(f); };
+const zona=$('zona');
+zona.ondragover=e=>{ e.preventDefault(); if(sel) zona.classList.add('arrastra'); };
+zona.ondragleave=()=>zona.classList.remove('arrastra');
+zona.ondrop=e=>{ e.preventDefault(); zona.classList.remove('arrastra'); if(sel) tomar(e.dataTransfer.files[0]); };
+
+$('start').onclick=()=>{
+  const b=$('start'); b.disabled=true; b.textContent='Procesando…';
+  setTimeout(()=>{ try{ ejecutar(); } finally { b.textContent='Ejecutar limpieza'; refrescar(); } },40);
+};
+$('dl').onclick=()=>{
+  if(!outBlob) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(outBlob); a.download=outName;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+refrescar();
+</script>
+</body>
+</html>
